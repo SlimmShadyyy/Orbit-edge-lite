@@ -1,0 +1,11 @@
+{
+  "split": "validation",
+  "map50": 0.941,
+  "precision": 0.915,
+  "recall": 0.899,
+  "fp32_mb": 12.8,
+  "int8_mb": 3.6,
+  "fp32_ms": 104.0,
+  "int8_ms": 85.2,
+  "hardware": "Kaggle CPU, 1 thread"
+}

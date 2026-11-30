@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+numpy
+opencv-python-headless
+onnxruntime
+websockets
+rasterio
+pandas

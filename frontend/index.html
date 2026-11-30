@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitEdge-Lite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--paper:#eef1ec;--panel:#fafbf8;--ink:#12233a;--mute:#5b6b7c;--line:#c9d2cb;--teal:#2f6f73;--red:#e4472f;--amber:#b7791f;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:20px 28px 8px}
+h1{font:700 28px/1.1 var(--display);margin:0}
+header p{margin:4px 0 0;color:var(--mute);max-width:60ch}
+.controls{display:flex;align-items:center;gap:14px}
+.badge{font:500 13px var(--mono);padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel)}
+button{font:700 16px var(--display);background:var(--ink);color:#fff;border:0;border-radius:8px;padding:12px 22px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding:12px 28px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+h2{font:700 18px var(--display);margin:0 0 2px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+canvas{width:100%;height:auto;display:block;background:#0a0f14;border-radius:4px}
+.status{margin:10px 0 0;font-weight:500;min-height:1.5em}
+#map{height:300px;border-radius:4px;border:1px solid var(--line)}
+#alerts{margin:12px 0 0;display:grid;gap:8px;max-height:230px;overflow:auto}
+.alert{border-left:4px solid var(--red);background:#fdf1ee;padding:8px 12px;border-radius:0 4px 4px 0;animation:in .35s}
+.alert b{font-family:var(--display)}
+.alert pre{margin:4px 0 0;font:400 12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-all}
+.empty{color:var(--mute);font-size:14px}
+@keyframes in{from{background:#f7b9ac}}
+.bw{margin:0 28px 28px;display:block}
+.bw .row{display:grid;grid-template-columns:150px 1fr 190px;gap:12px;align-items:center;margin-top:10px}
+.bar{height:30px;background:var(--line);border-radius:3px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;width:0;transition:width 1s}
+.raw i{background:var(--amber)}
+.sent i{background:var(--red);min-width:3px}
+.num{font:500 14px var(--mono);text-align:right}
+.big{font:700 clamp(28px,4vw,44px)/1 var(--display);margin:14px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--mute);font-size:14px;margin-top:6px}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--red);border:2px solid #fff;animation:pulse 1.3s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(228,71,47,.7)}100%{box-shadow:0 0 0 18px rgba(228,71,47,0)}}
+.steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:8px 28px 0}
+.step{font:500 14px var(--display);padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--mute)}
+.step.done{background:#e1eeec;border-color:var(--teal);color:var(--ink)}
+.step.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.learn{margin:10px 28px 0;padding:10px 14px;border-left:4px solid var(--teal);background:var(--panel);font-size:15px}
+.learn b{font-family:var(--display)}
+.tg{font-size:13px;color:var(--mute);margin-top:6px}.tg.ok{color:var(--teal);font-weight:500}.tg.bad{color:var(--red)}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:10px}
+.kv{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--paper)}
+.kv span{display:block;font-size:13px;color:var(--mute)}.kv b{font:700 22px var(--display)}.kv small{display:block;color:var(--mute);font-size:12px}
+@media(max-width:820px){.steps{padding:8px 16px 0}.learn{margin:10px 16px 0}}
+@media(max-width:820px){main{grid-template-columns:1fr;padding:12px 16px}.bw{margin:0 16px 24px}.bw .row{grid-template-columns:1fr}.num{text-align:left}header{padding:16px}}
+@media(prefers-reduced-motion:reduce){.pin,.alert{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>OrbitEdge-Lite</h1>
+    <p>Finds ships in radar images on the satellite, then sends Earth only the ones that are hiding.</p>
+  </div>
+  <div class="controls">
+    <span class="badge" id="mode">connecting…</span>
+    <span class="badge" id="live">live ship feed: off</span>
+    <button id="run" disabled>Run a satellite pass</button>
+  </div>
+</header>
+
+<ol class="steps" id="steps" aria-label="Pipeline steps">
+  <li class="step">1 Capture scene</li><li class="step">2 Cut into tiles</li><li class="step">3 Find ships</li>
+  <li class="step">4 Check AIS</li><li class="step">5 Send alert</li>
+</ol>
+<p class="learn"><b>SAR</b> is radar imaging: it sees ships day or night, through cloud. <b>AIS</b> is the radio signal ships broadcast with their identity and position. A ship the radar sees but AIS does not list is a <b>dark vessel</b>, a sign of illegal fishing or smuggling.</p>
+
+<main>
+  <section aria-labelledby="h-sat">
+    <h2 id="h-sat">On the satellite</h2>
+    <p class="sub">A radar scene is cut into tiles and checked for ships by a small on-board model.</p>
+    <canvas id="cv" width="960" height="576" aria-label="Radar scene with detected ships"></canvas>
+    <p class="status" id="status" aria-live="polite">Press “Run a satellite pass” to start.</p>
+  </section>
+
+  <section aria-labelledby="h-gs">
+    <h2 id="h-gs">At the ground station</h2>
+    <p class="sub">Green ships broadcast their position. Red ships do not, and trigger an alert.</p>
+    <div id="map" role="img" aria-label="Map of ships"></div>
+    <div id="alerts" aria-live="polite"><p class="empty">No alerts yet.</p></div>
+  </section>
+</main>
+
+<section class="bw" aria-labelledby="h-bw">
+  <h2 id="h-bw">What gets sent to Earth</h2>
+  <p class="sub" id="bwnote">Compared at an assumed 100 Mbit/s downlink.</p>
+  <div class="row raw"><span>Raw radar scene</span><div class="bar"><i id="rawbar"></i></div><span class="num" id="rawnum">–</span></div>
+  <div class="row sent"><span>Alerts only</span><div class="bar"><i id="sentbar"></i></div><span class="num" id="sentnum">–</span></div>
+  <p class="big" id="big"></p>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="bw" aria-labelledby="h-res">
+  <h2 id="h-res">How good is the model?</h2>
+  <p class="sub" id="resnote"></p>
+  <div class="res" id="res"></div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const map = L.map("map", {zoomControl: true}).setView([18.7, 72.6], 10);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution: "© OpenStreetMap"}).addTo(map);
+let aisLayer = L.layerGroup().addTo(map), detLayer = L.layerGroup().addTo(map), liveLayer = L.layerGroup().addTo(map);
+let img = null, S = {}, dets = [], scanned = -1, cur = null, ws;
+
+function redraw() {
+  if (!img) return;
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const k = cv.width / S.w, t = S.tile * k;
+  ctx.fillStyle = "rgba(47,111,115,.16)";
+  for (let j = 0; j <= scanned; j++) {
+    const per = S.w / S.tile;
+    ctx.fillRect((j % per) * t, Math.floor(j / per) * t, t, t);
+  }
+  if (cur) { ctx.strokeStyle = "#e0a437"; ctx.lineWidth = 2; ctx.strokeRect(cur.ox * k, cur.oy * k, t, t); }
+  for (const d of dets) {
+    ctx.strokeStyle = d.status === "dark" ? "#ff5a3d" : "#5fd0b4";
+    ctx.lineWidth = d.status === "dark" ? 3 : 2;
+    const pad = 6;
+    ctx.strokeRect(d.x * k - pad, d.y * k - pad, d.w * k + 2 * pad, d.h * k + 2 * pad);
+  }
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => { $("run").disabled = false; };
+  ws.onclose = () => { $("run").disabled = true; $("mode").textContent = "disconnected"; setTimeout(connect, 2000); };
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+
+function handle(m) {
+  if (m.t === "scene") {
+    S = m; dets = []; scanned = -1; cur = null;
+    cv.height = Math.round(cv.width * m.h / m.w);
+    aisLayer.clearLayers(); detLayer.clearLayers();
+    $("alerts").innerHTML = '<p class="empty">No alerts yet.</p>';
+    ["rawbar", "sentbar"].forEach(i => $(i).style.width = "0");
+    $("big").textContent = ""; $("stats").textContent = "";
+    $("mode").textContent = m.mode === "onnx" ? "model: your trained YOLOv8" : "demo mode: no model file yet";
+    $("rawnum").textContent = m.raw_mb + " MB"; $("sentnum").textContent = "–";
+    const b = m.bounds; map.fitBounds([[b[0], b[1]], [b[2], b[3]]]);
+    m.ais.forEach(a => L.circleMarker([a.lat, a.lon], {radius: 6, color: "#fff", weight: 1, fillColor: "#2f8f5b", fillOpacity: .9})
+      .bindTooltip(`${a.name} · MMSI ${a.mmsi}`).addTo(aisLayer));
+    img = new Image(); img.onload = redraw; img.src = m.png;
+    $("status").textContent = (m.real ? "Real satellite scene: " : "") + m.label + ". Starting scan…"; setStep(1, true);
+  } else if (m.t === "error") {
+    $("status").textContent = m.msg; $("run").disabled = false;
+  } else if (m.t === "tile") {
+    scanned = m.i - 1; cur = m; if (m.i === 0) setStep(2);
+    $("status").textContent = `Scanning tile ${m.i + 1} of ${m.total} (${m.ms} ms)`;
+    redraw();
+  } else if (m.t === "det") {
+    dets.push(m); scanned = Math.max(scanned, 0); redraw(); setStep(3);
+    if (m.status === "dark") {
+      L.marker([m.lat, m.lon], {icon: L.divIcon({className: "", html: '<div class="pin"></div>', iconSize: [18, 18]})})
+        .bindTooltip("Dark vessel").addTo(detLayer);
+    }
+  } else if (m.t === "alert") {
+    if ($("alerts").querySelector(".empty")) $("alerts").innerHTML = "";
+    setStep(4);
+    const d = document.createElement("div"); d.className = "alert";
+    d.innerHTML = `<b>Dark vessel: no position broadcast</b> (${m.bytes} bytes sent)<pre></pre><div class="tg" id="tg${m.id}">Sending Telegram alert…</div>`;
+    d.querySelector("pre").textContent = JSON.stringify(m.payload);
+    $("alerts").prepend(d);
+  } else if (m.t === "telegram") {
+    const el = $("tg" + m.id);
+    if (el) { el.className = "tg " + (m.ok ? "ok" : "bad");
+      el.textContent = m.ok === null ? "Telegram not configured" : m.ok ? "✓ Telegram alert sent to phone" : "Telegram alert failed"; }
+  } else if (m.t === "done") {
+    setStep(5); if ($("live-ms")) $("live-ms").textContent = m.avg_ms + " ms";
+    scanned = (S.w / S.tile) * (S.h / S.tile) - 1; cur = null; redraw();
+    const rawBytes = m.raw_mb * 1e6, cut = (1 - m.alert_bytes / rawBytes) * 100;
+    const rawS = rawBytes * 8 / 100e6, sentS = m.alert_bytes * 8 / 100e6;
+    $("rawbar").style.width = "100%";
+    $("sentbar").style.width = Math.max(0.2, m.alert_bytes / rawBytes * 100) + "%";
+    $("sentnum").textContent = m.alert_bytes + " bytes";
+    $("big").textContent = m.alert_bytes
+      ? `${Math.round(rawBytes / m.alert_bytes).toLocaleString()}× less data, same answer.`
+      : "No dark vessels found, so nothing needed to be sent.";
+    $("stats").innerHTML = `<span>Ships found: ${m.detections}</span><span>Dark vessels: ${m.dark}</span>` +
+      `<span>Avg time per tile: ${m.avg_ms} ms</span><span>Downlink: ${rawS.toFixed(0)} s raw vs ${(sentS * 1000).toFixed(2)} ms alerts</span>`;
+    $("status").textContent = `Done. ${m.detections} ships found, ${m.dark} not broadcasting. Only ${m.dark} alert(s) sent.`;
+    $("run").disabled = false;
+  }
+}
+
+$("run").onclick = () => { $("run").disabled = true; ws.send(JSON.stringify({cmd: "run"})); };
+
+async function pollLive() {
+  try {
+    const r = await (await fetch("/api/live")).json();
+    $("live").textContent = "live ship feed: " + r.status;
+    liveLayer.clearLayers();
+    r.ships.forEach(s => L.circleMarker([s.lat, s.lon], {radius: 3, color: "#5b6b7c", weight: 1, fillOpacity: .8}).addTo(liveLayer));
+  } catch (e) {}
+  setTimeout(pollLive, 6000);
+}
+let stepAt = 0;
+function setStep(n, force) {
+  if (!force && n <= stepAt) return;
+  stepAt = n;
+  document.querySelectorAll("#steps .step").forEach((el, i) => { el.className = "step" + (i < n ? " done" : i === n ? " on" : ""); });
+}
+
+function kv(label, value, note) {
+  const d = document.createElement("div"); d.className = "kv";
+  const s = document.createElement("span"), b = document.createElement("b"), n = document.createElement("small");
+  s.textContent = label; b.textContent = value; n.textContent = note || "";
+  d.append(s, b, n); $("res").append(d); return b;
+}
+async function loadInfo() {
+  try {
+    const i = await (await fetch("/api/info")).json(), mt = i.metrics || {};
+    if (mt.map50 != null) kv("Detection accuracy (mAP50)", (mt.map50 * 100).toFixed(1) + "%", (mt.split || "") + " split");
+    if (mt.recall != null) kv("Ships found (recall)", (mt.recall * 100).toFixed(0) + "%", "of ships in the labelled images");
+    if (mt.precision != null) kv("Detections correct (precision)", (mt.precision * 100).toFixed(0) + "%", "");
+    if (mt.fp32_mb) kv("Model size", mt.int8_mb ? `${mt.fp32_mb} → ${mt.int8_mb} MB` : mt.fp32_mb + " MB", mt.int8_mb ? "FP32 → INT8 compressed" : "");
+    if (mt.fp32_ms) kv("Time per tile", mt.int8_ms ? `${mt.fp32_ms} → ${mt.int8_ms} ms` : mt.fp32_ms + " ms", mt.hardware || "");
+    kv("This run, per tile", "–", "measured on this computer").id = "live-ms";
+    $("resnote").textContent = i.mode === "onnx" ? "Numbers from training and benchmarking your model." : "Demo mode: no model file loaded yet.";
+  } catch (e) {}
+}
+connect(); pollLive(); loadInfo();
+</script>
+</body>
+</html>
