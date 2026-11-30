@@ -64,8 +64,8 @@ orbit-edge-lite/
 ### 1. Clone & Install Dependencies
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo-name>.git
-cd <your-repo-name>
+git clone [https://github.com/<your-username>/<your-repo-name>.git](https://github.com/SlimmShadyyy/Orbit-edge-lite.git)
+cd orbit-edge-lite
 pip install -r requirements.txt
 ```
 
